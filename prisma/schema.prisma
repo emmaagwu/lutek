@@ -1,0 +1,545 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+// ============================================
+// USERS & AUTHENTICATION
+// ============================================
+
+enum UserRole {
+  SUPER_ADMIN      // Full system access
+  ADMIN            // Branch admin
+  IN_WARDER        // Container reception
+  OUT_WARDER       // Warehouse management
+  CUSTOMER_SERVICE // Customer interactions
+  VIEWER           // Read-only access
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+
+model User {
+  id                String         @id @default(cuid())
+  email             String         @unique
+  emailVerified     DateTime?
+  name              String
+  phone             String?
+  password          String         // Bcrypt hashed
+  role              UserRole       @default(VIEWER)
+  status            UserStatus     @default(ACTIVE)
+  image             String?
+  
+  // PASSWORD MANAGEMENT FIELDS
+  mustChangePassword Boolean       @default(true)  // Force password change on first login
+  passwordChangedAt  DateTime?                     // Track when password was last changed
+  lastLoginAt        DateTime?
+  failedLoginAttempts Int          @default(0)     // Track failed login attempts
+  lockedUntil        DateTime?                     // Account lockout
+  
+  // Branch assignment
+  branchId          String
+  branch            Branch?        @relation(fields: [branchId], references: [id])
+  
+  // Timestamps
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  createdBy         String?        // Admin who created this user
+  
+  // Relations
+  containers        Container[]    @relation("ContainerInWarder")
+  releases          GoodsRelease[] @relation("ReleaseProcessor")
+  inventoryLogs     InventoryLog[]
+  auditLogs         AuditLog[]
+  
+  @@index([email])
+  @@index([role])
+  @@index([branchId])
+  @@index([status])
+}
+
+
+// ============================================
+// BRANCHES & LOCATIONS
+// ============================================
+
+enum BranchType {
+  SYSTEM       // For SUPER_ADMIN only
+  OPERATIONAL  // Regular branches
+}
+
+model Branch {
+  id                String            @id @default(cuid())
+  code              String            @unique // PH, ABUJA, KANO, ABA, LAGOS
+  name              String            // Port Harcourt, Abuja, etc.
+  type              BranchType  @default(OPERATIONAL)
+  address           String?
+  city              String
+  state             String
+  phone             String?
+  email             String?
+  isActive          Boolean           @default(true)
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  users             User[]
+  locations         WarehouseLocation[]
+  inventory         Inventory[]
+  
+  @@index([code])
+  @@index([isActive])
+}
+
+model WarehouseLocation {
+  id                String            @id @default(cuid())
+  branchId          String
+  branch            Branch            @relation(fields: [branchId], references: [id])
+  
+  // Location identification
+  code              String            // Pillar number/zone code
+  name              String            // Descriptive name
+  type              LocationType      @default(STORAGE)
+  
+  // Physical details
+  capacity          Float?            // CBM capacity
+  currentUtilization Float?           // Current CBM used
+  
+  // Status
+  isActive          Boolean           @default(true)
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  inventory         Inventory[]
+  lineItems         ContainerLineItem[] @relation("LineItemLocation")
+  
+  @@unique([branchId, code])
+  @@index([branchId])
+  @@index([isActive])
+}
+
+enum LocationType {
+  STORAGE          // Regular storage area
+  RECEIVING        // Receiving dock
+  SHIPPING         // Shipping area
+  TRANS_LOADING    // Trans-loading zone
+  QUARANTINE       // Damaged/disputed goods
+}
+
+// ============================================
+// CUSTOMERS
+// ============================================
+
+model Customer {
+  id                String            @id @default(cuid())
+  
+  // Basic info
+  name              String
+  email             String?
+  phone             String            @unique
+  alternatePhone    String?
+  
+  // Business details
+  companyName       String?
+  businessType      String?           // Individual, Company
+  taxId             String?           // TIN number
+  
+  // Address
+  address           String?
+  city              String?
+  state             String?
+  
+  // Preferences
+  preferredBranch   String?           // PH, ABUJA, etc.
+  notificationPreference String?      // SMS, Email, WhatsApp
+  
+  // Status
+  isActive          Boolean           @default(true)
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  lineItems         ContainerLineItem[]
+  releases          GoodsRelease[]
+  
+  @@index([phone])
+  @@index([email])
+  @@index([isActive])
+}
+
+// ============================================
+// CONTAINERS & MANIFESTS
+// ============================================
+
+enum ContainerStatus {
+  PENDING          // Manifest uploaded, awaiting arrival
+  IN_TRANSIT       // On the way to warehouse
+  ARRIVED          // At warehouse, ready for offloading
+  OFFLOADING       // Currently being offloaded
+  COMPLETED        // All goods offloaded and assigned
+  CANCELLED        // Container cancelled
+}
+
+model Container {
+  id                String            @id @default(cuid())
+  
+  // Container identification
+  containerNumber   String            @unique // e.g., CY631
+  
+  // Dates
+  departureDate     DateTime?         // From China
+  arrivalDate       DateTime?         // At Nigerian port
+  clearanceDate     DateTime?         // Customs cleared
+  warehouseArrival  DateTime?         // Arrived at warehouse
+  offloadingStart   DateTime?
+  offloadingEnd     DateTime?
+  
+  // Manifest
+  manifestUrl       String?           // Uploaded manifest file
+  manifestData      Json?             // Parsed manifest JSON
+  
+  // Status
+  status            ContainerStatus   @default(PENDING)
+  
+  // Statistics (calculated from line items)
+  totalLineItems    Int               @default(0)
+  totalCartons      Int               @default(0)
+  totalCBM          Float             @default(0)
+  totalFreightUSD   Float             @default(0)
+  totalClearingNGN  Float             @default(0)
+  
+  // Processing
+  inWarderId        String?           // User who processed
+  inWarder          User?             @relation("ContainerInWarder", fields: [inWarderId], references: [id])
+  
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  lineItems         ContainerLineItem[]
+  auditLogs         AuditLog[]
+  
+  @@index([containerNumber])
+  @@index([status])
+  @@index([arrivalDate])
+}
+
+// ============================================
+// CONTAINER LINE ITEMS (Manifest Entries)
+// ============================================
+
+enum LineItemStatus {
+  PENDING          // Not yet offloaded
+  OFFLOADING       // Currently being counted
+  VERIFIED         // Count verified, matches expected
+  DISCREPANCY      // Count doesn't match expected
+  ASSIGNED         // Assigned to location
+  STORED           // Received at warehouse location
+  RELEASED         // Released to customer
+}
+
+enum DiscrepancyType {
+  MISSING          // Expected items not found
+  DAMAGED          // Items damaged
+  OVERAGE          // More items than expected
+  MISMATCH         // Item description mismatch
+}
+
+model ContainerLineItem {
+  id                String            @id @default(cuid())
+  
+  // Container reference
+  containerId       String
+  container         Container         @relation(fields: [containerId], references: [id], onDelete: Cascade)
+  itemNumber        Int               // Line number from manifest (1, 2, 3...)
+  
+  // Customer
+  customerId        String
+  customer          Customer          @relation(fields: [customerId], references: [id])
+  
+  // Branch destination
+  destinationBranch String            // PH, ABUJA, KANO, ABA
+  
+  // Goods description
+  itemDescription   String            // From manifest
+  
+  // Quantities
+  expectedCartons   Int               // From manifest (CTNS)
+  actualCartons     Int?              // Counted during offloading
+  cbm               Float             // Cubic meters
+  
+  // Costs
+  freightUSD        Float             @default(0)
+  clearingNGN       Float             @default(0)
+  
+  // Status
+  status            LineItemStatus    @default(PENDING)
+  
+  // Discrepancy tracking
+  hasDiscrepancy    Boolean           @default(false)
+  discrepancyType   DiscrepancyType?
+  discrepancyNotes  String?
+  discrepancyPhotos String[]          // Array of photo URLs
+  
+  // Location assignment
+  assignedLocationId String?
+  assignedLocation  WarehouseLocation? @relation("LineItemLocation", fields: [assignedLocationId], references: [id])
+  assignedAt        DateTime?
+  
+  // Special handling
+  remarks           String?           // e.g., "FORKLIFT", "HEAVY GOODS"
+  requiresForklift  Boolean           @default(false)
+  isHeavyGoods      Boolean           @default(false)
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  inventory         Inventory?
+  release           GoodsRelease?
+  
+  @@index([containerId])
+  @@index([customerId])
+  @@index([status])
+  @@index([destinationBranch])
+}
+
+// ============================================
+// INVENTORY MANAGEMENT
+// ============================================
+
+enum InventoryStatus {
+  IN_STOCK         // Available in warehouse
+  RESERVED         // Reserved for pickup
+  RELEASED         // Released to customer
+  DAMAGED          // Damaged goods
+  MISSING          // Missing from inventory
+}
+
+model Inventory {
+  id                String            @id @default(cuid())
+  
+  // Line item reference
+  lineItemId        String            @unique
+  lineItem          ContainerLineItem @relation(fields: [lineItemId], references: [id])
+  
+  // Location
+  branchId          String
+  branch            Branch            @relation(fields: [branchId], references: [id])
+  locationId        String
+  location          WarehouseLocation @relation(fields: [locationId], references: [id])
+  
+  // Quantities
+  quantity          Int               // Current quantity in stock
+  reservedQuantity  Int               @default(0)
+  
+  // Status
+  status            InventoryStatus   @default(IN_STOCK)
+  
+  // Dates
+  receivedAt        DateTime          @default(now())
+  lastMovedAt       DateTime?
+  
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  // Relations
+  logs              InventoryLog[]
+  
+  @@index([branchId])
+  @@index([locationId])
+  @@index([status])
+}
+
+// Inventory movement log
+enum InventoryLogAction {
+  RECEIVE          // Initial receipt
+  MOVE             // Move between locations
+  ADJUST           // Quantity adjustment
+  RESERVE          // Reserve for pickup
+  RELEASE          // Release to customer
+  DAMAGE           // Mark as damaged
+  RESTORE          // Restore from damaged
+}
+
+model InventoryLog {
+  id                String            @id @default(cuid())
+  
+  inventoryId       String
+  inventory         Inventory         @relation(fields: [inventoryId], references: [id])
+  
+  action            InventoryLogAction
+  
+  // Quantities
+  quantityBefore    Int
+  quantityAfter     Int
+  quantityChanged   Int
+  
+  // Location (if moved)
+  fromLocationId    String?
+  toLocationId      String?
+  
+  // User who performed action
+  userId            String
+  user              User              @relation(fields: [userId], references: [id])
+  
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  
+  @@index([inventoryId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+// ============================================
+// GOODS RELEASE (Customer Pickup)
+// ============================================
+
+enum ReleaseStatus {
+  PENDING          // Release initiated
+  APPROVED         // Approved for release
+  IN_PROGRESS      // Customer at warehouse
+  COMPLETED        // Goods handed over
+  CANCELLED        // Release cancelled
+}
+
+model GoodsRelease {
+  id                String            @id @default(cuid())
+  
+  // Line item reference
+  lineItemId        String            @unique
+  lineItem          ContainerLineItem @relation(fields: [lineItemId], references: [id])
+  
+  // Customer
+  customerId        String
+  customer          Customer          @relation(fields: [customerId], references: [id])
+  
+  // Release details
+  releaseDate       DateTime          @default(now())
+  quantity          Int               // Quantity released
+  
+  // Pickup person details
+  pickupPersonName  String
+  pickupPersonPhone String
+  pickupPersonId    String?           // ID card number
+  pickupPersonIdType String?          // Driver's License, National ID, etc.
+  relationship      String?           // Owner, Employee, Agent
+  
+  // Vehicle details (optional)
+  vehicleNumber     String?
+  driverName        String?
+  
+  // Documentation
+  releaseDocUrl     String?           // Signed release document
+  photoEvidence     String[]          // Photos of pickup
+  signature         String?           // Digital signature
+  
+  // Status
+  status            ReleaseStatus     @default(PENDING)
+  
+  // Processing
+  processedById     String?
+  processedBy       User?             @relation("ReleaseProcessor", fields: [processedById], references: [id])
+  approvedAt        DateTime?
+  completedAt       DateTime?
+  
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  @@index([customerId])
+  @@index([status])
+  @@index([releaseDate])
+}
+
+// ============================================
+// AUDIT LOG
+// ============================================
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  UPLOAD
+  DOWNLOAD
+  APPROVE
+  REJECT
+}
+
+model AuditLog {
+  id                String            @id @default(cuid())
+  
+  // User who performed action
+  userId            String
+  user              User              @relation(fields: [userId], references: [id])
+  
+  // Action details
+  action            AuditAction
+  entityType        String            // Container, LineItem, Release, etc.
+  entityId          String?
+  
+  // Changes (JSON diff)
+  previousData      Json?
+  newData           Json?
+  
+  // Context
+  ipAddress         String?
+  userAgent         String?
+  
+  createdAt         DateTime          @default(now())
+  
+  // Optional container reference
+  containerId       String?
+  container         Container?        @relation(fields: [containerId], references: [id])
+  
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+// ============================================
+// SYSTEM SETTINGS
+// ============================================
+
+model SystemSetting {
+  id                String            @id @default(cuid())
+  key               String            @unique
+  value             String
+  description       String?
+  category          String?           // GENERAL, NOTIFICATIONS, BILLING
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  @@index([category])
+}
