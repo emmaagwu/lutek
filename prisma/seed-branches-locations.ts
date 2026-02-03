@@ -194,14 +194,13 @@ import 'dotenv/config'
 import { db as prisma } from '@/lib/db'
 import { BranchType, LocationType } from '../app/generated/prisma/client'
 
-
 async function main() {
   console.log('🌱 Seeding branches and locations...')
 
   // ============================================
   // STEP 1: Create/Ensure Branches Exist
   // ============================================
-  
+
   const branches = [
     {
       code: 'SYSTEM',
@@ -261,6 +260,16 @@ async function main() {
       email: 'lagos@lutekcontinental.com.ng',
       isActive: true,
     },
+    {
+      code: 'ONITSHA',
+      name: 'Onitsha Branch',
+      type: BranchType.OPERATIONAL,
+      city: 'Onitsha',
+      state: 'Anambra',
+      phone: '+234-xxx-xxxx-xxx',
+      email: 'onitsha@lutekcontinental.com.ng',
+      isActive: true,
+    },
   ]
 
   for (const branch of branches) {
@@ -273,28 +282,34 @@ async function main() {
   }
 
   // ============================================
-  // STEP 2: Create Warehouse Locations (All in PH)
+  // STEP 2: Create Warehouse Locations
   // ============================================
 
-  // Get branch IDs
   const phBranch = await prisma.branch.findUnique({ where: { code: 'PH' } })
   const abujaBranch = await prisma.branch.findUnique({ where: { code: 'ABUJA' } })
   const kanoBranch = await prisma.branch.findUnique({ where: { code: 'KANO' } })
   const abaBranch = await prisma.branch.findUnique({ where: { code: 'ABA' } })
   const lagosBranch = await prisma.branch.findUnique({ where: { code: 'LAGOS' } })
+  const onitshaBranch = await prisma.branch.findUnique({ where: { code: 'ONITSHA' } })
 
-  if (!phBranch || !abujaBranch || !kanoBranch || !abaBranch || !lagosBranch) {
+  if (
+    !phBranch ||
+    !abujaBranch ||
+    !kanoBranch ||
+    !abaBranch ||
+    !lagosBranch ||
+    !onitshaBranch
+  ) {
     throw new Error('Failed to find branches')
   }
 
-  // Define 6 warehouse locations (all physically in PH warehouse)
   const locations = [
     {
       branchId: phBranch.id,
       code: 'RECEIVING',
       name: 'Receiving Bay',
       type: LocationType.RECEIVING,
-      capacity: 100.0, // CBM
+      capacity: 100.0,
       isActive: true,
       notes: 'Temporary location for offloading containers',
     },
@@ -343,6 +358,15 @@ async function main() {
       isActive: true,
       notes: 'Storage section for goods destined to Lagos warehouse',
     },
+    {
+      branchId: onitshaBranch.id,
+      code: 'ONITSHA',
+      name: 'Onitsha Section',
+      type: LocationType.STORAGE,
+      capacity: 180.0,
+      isActive: true,
+      notes: 'Storage section for goods destined to Onitsha warehouse',
+    },
   ]
 
   for (const location of locations) {
@@ -362,7 +386,7 @@ async function main() {
   // ============================================
   // STEP 3: Summary
   // ============================================
-  
+
   const totalBranches = await prisma.branch.count()
   const totalLocations = await prisma.warehouseLocation.count()
 
