@@ -19,7 +19,7 @@ const loginSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    // await ensureSuperAdmin()
+    await ensureSuperAdmin()
     const body = await request.json()
     const { email, password } = loginSchema.parse(body)
 
