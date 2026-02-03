@@ -137,7 +137,7 @@ export async function createUser(data: z.infer<typeof createUserSchema>) {
     }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { error: 'Invalid input', details: error.errors }
+      return { error: 'Invalid input', details: error.issues }
     }
     console.error('Create user error:', error)
     return { error: 'Failed to create user' }
@@ -223,7 +223,7 @@ export async function updateUser(
     return { success: true, data: updatedUser }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { error: 'Invalid input', details: error.errors }
+      return { error: 'Invalid input', details: error.issues }
     }
     console.error('Update user error:', error)
     return { error: 'Failed to update user' }
@@ -387,7 +387,7 @@ export async function resetUserPassword(data: z.infer<typeof resetPasswordSchema
     }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { error: 'Invalid input', details: error.errors }
+      return { error: 'Invalid input', details: error.issues }
     }
     console.error('Reset password error:', error)
     return { error: 'Failed to reset password' }

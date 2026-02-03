@@ -36,6 +36,9 @@ import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth/session'
 import DashboardNav from '@/components/dashboard/nav'
 
+// Force dynamic rendering for all dashboard pages (requires auth/cookies)
+export const dynamic = 'force-dynamic'
+
 export default async function DashboardLayout({
   children,
 }: {

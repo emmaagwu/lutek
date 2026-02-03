@@ -39,8 +39,13 @@ export default function NewContainerPage() {
         return
       }
 
+      if (!result.data) {
+        setError('No data returned from server')
+        return
+      }
+
       setSuccess(true)
-      
+
       // Redirect to container detail page
       setTimeout(() => {
         router.push(`/dashboard/containers/${result.data.id}`)

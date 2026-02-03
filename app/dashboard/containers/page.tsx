@@ -23,6 +23,9 @@ import { Package, Plus, Search, Loader2 } from 'lucide-react'
 import { getContainers } from '@/features/containers/actions'
 import { ContainerStatus } from '../../generated/prisma/client'
 
+// Force dynamic rendering because this page uses authentication (cookies)
+export const dynamic = 'force-dynamic'
+
 export default async function ContainersPage({
   searchParams,
 }: {
@@ -53,7 +56,7 @@ export default async function ContainersPage({
 
       {/* Table */}
       <Suspense fallback={<LoadingTable />}>
-        <ContainerTable 
+        <ContainerTable
           status={searchParams.status as ContainerStatus | undefined}
           search={searchParams.search}
         />

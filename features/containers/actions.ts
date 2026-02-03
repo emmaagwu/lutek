@@ -105,7 +105,7 @@ export async function createContainer(data: z.infer<typeof createContainerSchema
     return { success: true, data: container }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { error: 'Invalid input', details: error.errors }
+      return { error: 'Invalid input', details: error.issues }
     }
     console.error('Create container error:', error)
     return { error: 'Failed to create container' }
@@ -533,7 +533,8 @@ export async function startOffloading(containerId: string) {
     }
 
     // Allow starting from ARRIVED, IN_TRANSIT, or PENDING
-    if (![ContainerStatus.ARRIVED, ContainerStatus.IN_TRANSIT, ContainerStatus.PENDING].includes(container.status)) {
+    const allowedStatuses: ContainerStatus[] = [ContainerStatus.ARRIVED, ContainerStatus.IN_TRANSIT, ContainerStatus.PENDING]
+    if (!allowedStatuses.includes(container.status)) {
       return { error: 'Container must be in ARRIVED, IN_TRANSIT, or PENDING status to start offloading' }
     }
 
@@ -714,7 +715,7 @@ export async function updateLineItem(data: z.infer<typeof updateLineItemSchema>)
     return { success: true, data: updated }
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { error: 'Invalid input', details: error.errors }
+      return { error: 'Invalid input', details: error.issues }
     }
     console.error('Update line item error:', error)
     return { error: 'Failed to update line item' }

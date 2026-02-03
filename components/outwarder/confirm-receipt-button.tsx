@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { CheckCircle, Loader2, AlertCircle } from 'lucide-react'
+import { CheckCircle, Loader2, AlertCircle, AlertTriangle } from 'lucide-react'
 import { confirmLineItemReceipt } from '@/features/outwarder/actions'
 
 export default function ConfirmReceiptButton({ lineItem }: { lineItem: any }) {

@@ -708,12 +708,12 @@ function CreateUserModal({
   // Filter branches based on current user role
   const availableBranches = useMemo(() => {
     if (!branches) return []
-    
+
     if (currentUserRole === 'SUPER_ADMIN') {
       // SUPER_ADMIN sees all operational branches
       return branches.filter(b => b.type === 'OPERATIONAL' && b.isActive)
     }
-    
+
     // Other admins only see their own branch
     return branches.filter(b => b.id === currentUserBranchId && b.isActive)
   }, [branches, currentUserRole, currentUserBranchId])
@@ -748,10 +748,21 @@ function CreateUserModal({
     setIsLoading(true)
 
     try {
-      const result = await createUser(formData)
+      // Type-cast role to UserRole to ensure type safety
+      const userData = {
+        ...formData,
+        role: formData.role as "SUPER_ADMIN" | "ADMIN" | "IN_WARDER" | "OUT_WARDER" | "CUSTOMER_SERVICE" | "VIEWER"
+      }
+
+      const result = await createUser(userData)
 
       if (result.error) {
         setError(result.error)
+        return
+      }
+
+      if (!result.data) {
+        setError('No data returned')
         return
       }
 

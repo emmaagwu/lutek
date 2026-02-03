@@ -192,6 +192,7 @@
 
 import 'dotenv/config'
 import { db as prisma } from '@/lib/db'
+import { BranchType, LocationType } from '../app/generated/prisma/client'
 
 
 async function main() {
@@ -205,7 +206,7 @@ async function main() {
     {
       code: 'SYSTEM',
       name: 'System Branch',
-      type: 'SYSTEM',
+      type: BranchType.SYSTEM,
       city: 'System',
       state: 'System',
       isActive: true,
@@ -213,7 +214,7 @@ async function main() {
     {
       code: 'PH',
       name: 'Port Harcourt Head Office',
-      type: 'OPERATIONAL',
+      type: BranchType.OPERATIONAL,
       city: 'Port Harcourt',
       state: 'Rivers',
       phone: '+234-xxx-xxxx-xxx',
@@ -223,7 +224,7 @@ async function main() {
     {
       code: 'ABUJA',
       name: 'Abuja Branch',
-      type: 'OPERATIONAL',
+      type: BranchType.OPERATIONAL,
       city: 'Abuja',
       state: 'FCT',
       phone: '+234-xxx-xxxx-xxx',
@@ -233,7 +234,7 @@ async function main() {
     {
       code: 'KANO',
       name: 'Kano Branch',
-      type: 'OPERATIONAL',
+      type: BranchType.OPERATIONAL,
       city: 'Kano',
       state: 'Kano',
       phone: '+234-xxx-xxxx-xxx',
@@ -243,7 +244,7 @@ async function main() {
     {
       code: 'ABA',
       name: 'Aba Branch',
-      type: 'OPERATIONAL',
+      type: BranchType.OPERATIONAL,
       city: 'Aba',
       state: 'Abia',
       phone: '+234-xxx-xxxx-xxx',
@@ -253,7 +254,7 @@ async function main() {
     {
       code: 'LAGOS',
       name: 'Lagos Branch',
-      type: 'OPERATIONAL',
+      type: BranchType.OPERATIONAL,
       city: 'Lagos',
       state: 'Lagos',
       phone: '+234-xxx-xxxx-xxx',
@@ -292,7 +293,7 @@ async function main() {
       branchId: phBranch.id,
       code: 'RECEIVING',
       name: 'Receiving Bay',
-      type: 'RECEIVING',
+      type: LocationType.RECEIVING,
       capacity: 100.0, // CBM
       isActive: true,
       notes: 'Temporary location for offloading containers',
@@ -301,7 +302,7 @@ async function main() {
       branchId: phBranch.id,
       code: 'PH',
       name: 'Port Harcourt Section',
-      type: 'STORAGE',
+      type: LocationType.STORAGE,
       capacity: 200.0,
       isActive: true,
       notes: 'Storage section for local PH customers',
@@ -310,7 +311,7 @@ async function main() {
       branchId: abujaBranch.id,
       code: 'ABUJA',
       name: 'Abuja Section',
-      type: 'STORAGE',
+      type: LocationType.STORAGE,
       capacity: 250.0,
       isActive: true,
       notes: 'Storage section for goods destined to Abuja warehouse',
@@ -319,7 +320,7 @@ async function main() {
       branchId: kanoBranch.id,
       code: 'KANO',
       name: 'Kano Section',
-      type: 'STORAGE',
+      type: LocationType.STORAGE,
       capacity: 150.0,
       isActive: true,
       notes: 'Storage section for goods destined to Kano warehouse',
@@ -328,7 +329,7 @@ async function main() {
       branchId: abaBranch.id,
       code: 'ABA',
       name: 'Aba Section',
-      type: 'STORAGE',
+      type: LocationType.STORAGE,
       capacity: 100.0,
       isActive: true,
       notes: 'Storage section for goods destined to Aba warehouse',
@@ -337,7 +338,7 @@ async function main() {
       branchId: lagosBranch.id,
       code: 'LAGOS',
       name: 'Lagos Section',
-      type: 'STORAGE',
+      type: LocationType.STORAGE,
       capacity: 300.0,
       isActive: true,
       notes: 'Storage section for goods destined to Lagos warehouse',

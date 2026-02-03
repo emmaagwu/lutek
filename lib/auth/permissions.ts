@@ -67,7 +67,7 @@ export function hasPermission(
   permission: string,
   context?: { branchId?: string; locationId?: string }
 ): boolean {
-  const permissions = ROLE_PERMISSIONS[userRole]
+  const permissions = ROLE_PERMISSIONS[userRole] as readonly string[]
 
   // Super admin has all permissions
   if (permissions.includes('*')) return true
