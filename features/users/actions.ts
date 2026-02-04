@@ -356,7 +356,7 @@ export async function resetUserPassword(data: z.infer<typeof resetPasswordSchema
       data: {
         password: hashedPassword,
         mustChangePassword: true,
-        passwordChangedAt: new Date(),
+        passwordChangedAt: new Date(Date.now() - (1000 * 60)),
         failedLoginAttempts: 0, // Reset failed attempts
         lockedUntil: null, // Unlock account
       },
