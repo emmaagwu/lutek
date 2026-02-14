@@ -60,6 +60,8 @@ export async function getCurrentUser(): Promise<{
     include: { branch: true },
   })
 
+  console.log('[getCurrentUser] DB User:', dbUser)
+
   if (!dbUser || dbUser.status !== 'ACTIVE') {
     return null
   }
